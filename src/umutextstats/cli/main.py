@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 
 from umutextstats.cli.aggregate import COMMAND as AGGREGATE_COMMAND
-from umutextstats.cli.analyze import COMMAND as ANALYZE_COMMAND
 from umutextstats.cli.cache import COMMAND as CACHE_COMMAND
 from umutextstats.cli.config import COMMAND as CONFIG_COMMAND
 from umutextstats.cli.explain import COMMAND as EXPLAIN_COMMAND
@@ -16,7 +15,6 @@ from umutextstats.cli.vectorize import COMMAND as VECTORIZE_COMMAND
 from umutextstats.cli.position import COMMAND as POSITION_COMMAND
 
 COMMANDS = [
-    ANALYZE_COMMAND,
     EXTRACT_COMMAND,
     SUMMARIZE_COMMAND,
     AGGREGATE_COMMAND,

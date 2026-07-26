@@ -7,6 +7,7 @@ import pandas as pd
 
 from umutextstats.cache import CacheManager
 from umutextstats.cli.cache import run_cache
+from umutextstats.cli.extract import resolve_cache_policy
 
 
 def make_args(**kwargs):
@@ -103,9 +104,7 @@ def test_cache_cli_prune(tmp_path):
 
     remaining_files = [path for path in tmp_path.rglob("*") if path.is_file()]
     assert remaining_files == []
-    
-    
-from umutextstats.cli.analyze import resolve_cache_policy
+ 
 
 
 def test_cache_policy_normal_run_reads_and_writes():

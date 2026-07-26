@@ -6,10 +6,6 @@ import argparse
 import sys
 
 from umutextstats.cache import CacheManager
-from umutextstats.cli.analyze import (
-    filter_config,
-    resolve_cache_policy,
-)
 from umutextstats.cli.command import CommandSpec
 from umutextstats.common import add_common_features_cached
 from umutextstats.config import load_config
@@ -113,6 +109,93 @@ def add_extract_arguments(
         action="store_true",
         help="Disable progress bars",
     )
+
+
+def parse_only_keys(value: str | None) -> set[str]:
+    if not value:
+        return set()
+
+    return {
+        item.strip()
+        for item in value.split("|")
+        if item.strip()
+    }
+
+
+def filter_dimension_tree(
+    dimensions,
+    selected_keys: set[str],
+):
+    if not selected_keys:
+        return list(dimensions)
+
+    selected = []
+
+    for dimension in dimensions:
+        if dimension.key in selected_keys:
+            selected.append(dimension)
+            continue
+
+        children = filter_dimension_tree(
+            dimension.children,
+            selected_keys,
+        )
+
+        if children:
+            dimension.children = children
+            selected.append(dimension)
+
+    return selected
+
+
+def filter_config(
+    config,
+    only: str | None,
+):
+    selected_keys = parse_only_keys(only)
+
+    if not selected_keys:
+        return config
+
+    config.dimensions = filter_dimension_tree(
+        config.dimensions,
+        selected_keys,
+    )
+
+    if not config.dimensions:
+        requested = ", ".join(
+            sorted(selected_keys)
+        )
+
+        raise ValueError(
+            "No dimensions found for "
+            f"--only: {requested}"
+        )
+
+    return config
+
+
+def resolve_cache_policy(
+    *,
+    use_cache: bool,
+    is_stdin: bool,
+    head: int | None,
+    only: str | None,
+) -> tuple[bool, bool]:
+    effective_cache = (
+        use_cache
+        and not is_stdin
+    )
+
+    read_cache = effective_cache
+
+    write_cache = (
+        effective_cache
+        and head is None
+        and only is None
+    )
+
+    return read_cache, write_cache
 
 
 def run_extract(

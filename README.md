@@ -4,501 +4,205 @@
 
 # UMUTextStats Python
 
-Work in progress Python port of **UMUTextStats**, a linguistic feature extraction framework inspired by LIWC and stylometric analysis systems.
+UMUTextStats is a configurable linguistic feature extraction framework for Spanish text.
 
-The project analyzes text datasets and extracts lexical, morphosyntactic, stylistic, pragmatic, psycholinguistic, social-media and error-related features from an XML configuration file.
+It computes interpretable lexical, morphosyntactic, stylistic, pragmatic, psycholinguistic, social-media and error-related features from configurable linguistic dimensions.
+
+The project is a Python adaptation and extension of the original UMUTextStats system.
 
 ---
 
-# Status
+## Main features
 
-This is an active migration/adaptation of UMUTextStats to Python.
-
-Current features include:
-
-### Data ingestion
-- CSV input loading
-- YAML-based configuration
-
-### Linguistic annotation
-- Text preprocessing
-- POS tagging
-- Named entity recognition (NER)
-- Dependency parsing
-- Cached annotation pipelines
-
-### Feature engineering
-- Dictionary-based features
-- Pattern-based features
-- Readability metrics
-- Lexical and morphosyntactic features
-- Composite features
-- Ratio features
-
-### Analysis
-- Feature ranking
-- Feature summarization
-- Sparse feature detection
-- Group-level aggregate statistics
-
-### Outputs
-- CSV export
-- JSON export
-
-### Tooling
+- CSV and standard-input processing
+- YAML and legacy XML configurations
+- Text preprocessing and linguistic annotation
+- POS tagging, named entity recognition and dependency parsing
+- Dictionary-based and pattern-based dimensions
+- Readability, lexical and morphosyntactic features
+- Ratio and composite dimensions
+- Structured evidence for supported dimensions
 - Feature inspection and explanation
-- Validation test cases
-- Optional performance profiling
+- Corpus aggregation and positional analysis
+- Cached processing and optional profiling
 
 ---
 
-# Installation
+## Installation
+
+For local development:
 
 ```bash
 pip install -e .
 ```
 
+See [Installation](docs/installation.md) for dependency details, Stanza setup and installation outside the repository.
+
 ---
 
-# CLI Usage
+## Quick start
 
-## Analyze
-
-Extract linguistic features from a dataset.
+### 1. Extract a structured analysis
 
 ```bash
-umutextstats analyze dataset.csv -t tweet -o features.csv
+umutextstats extract dataset.csv \
+  --text-column text \
+  --output analysis.jsonl
 ```
 
-With profiling stats:
+The output is a structured JSONL file containing:
+
+- dimension metadata;
+- document-level values;
+- normalization information;
+- reference lengths;
+- available evidence.
+
+### 2. Create a feature matrix
 
 ```bash
-umutextstats analyze dataset.csv \
-  -t tweet \
-  -o features.csv \
-  --stats stats.csv
+umutextstats vectorize analysis.jsonl \
+  --output features.csv
 ```
 
-Using a custom YAML configuration:
+### 3. Summarize the extracted features
 
 ```bash
-umutextstats analyze dataset.csv \
-  -t tweet \
-  -c path/to/config.yaml \
-  -o features.csv
-```
-
-Disable cache:
-
-```bash
-umutextstats analyze dataset.csv \
-  -t tweet \
-  -o features.csv \
-  --no-cache
+umutextstats summarize features.csv \
+  --output summary.json
 ```
 
 ---
 
-## Summarize
+## Processing model
 
-Compute descriptive statistics from extracted features.
-
-```bash
-umutextstats summarize features.csv
+```text
+CSV or standard input
+        │
+        ▼
+     extract
+        │
+        ▼
+structured JSONL
+        ├── vectorize
+        ├── summarize
+        ├── aggregate
+        └── position
 ```
 
-Generate JSON summary:
+The structured JSONL representation is the central exchange format used by the analysis commands.
 
-```bash
-umutextstats summarize features.csv \
-  -o summary.json
+---
+
+## Example
+
+Given a CSV file:
+
+```csv
+id,text
+1,Me encanta trabajar con Python.
+2,Este resultado es terrible.
 ```
 
-Force long/tidy CSV format:
+Extract the linguistic analysis:
 
 ```bash
-umutextstats summarize features.csv \
-  --format long \
-  -o summary.csv
+umutextstats extract dataset.csv \
+  --text-column text \
+  --output analysis.jsonl
 ```
 
-Force nested JSON format:
+Create a flat feature matrix:
 
 ```bash
-umutextstats summarize features.csv \
-  --format nested \
-  -o summary.json
+umutextstats vectorize analysis.jsonl \
+  --output features.csv
 ```
 
 ---
 
-## Aggregate
+## Inspecting dimensions
 
-Compute grouped statistics using metadata columns.
-
-Example dataset:
-
-| id | text | split | author |
-|---|---|---|---|
-| 1 | ... | train | alice |
-| 2 | ... | test | bob |
-
-Example features:
-
-| id | feature_1 | feature_2 |
-|---|---|---|
-| 1 | ... | ... |
-| 2 | ... | ... |
-
-Aggregate by split:
+Use `inspect` to understand why a dimension matches a text.
 
 ```bash
-umutextstats aggregate \
-  features.csv \
-  --metadata dataset.csv \
-  --group-by split \
-  --id-column id \
-  -o aggregate_by_split.json
+echo "Me encanta #Python y #NLP" \
+  | umutextstats inspect digital-addressivity-hashtags -
 ```
 
-Aggregate by author:
+Using a custom configuration:
 
 ```bash
-umutextstats aggregate \
-  features.csv \
-  --metadata dataset.csv \
-  --group-by author \
-  --id-column id \
-  -o aggregate_by_author.json
-```
-
-### Inspecting dimensions
-
-Use `inspect` to understand why a dimension matched a text. The command highlights the elements that contributed to the score and is useful for debugging dictionaries, regex patterns, and linguistic rules.
-
-Inspect hashtags:
-
-```bash
-echo "Me encanta #Python y #NLP" | umutextstats inspect digital-addressivity-hashtags -
-```
-
-Use a custom configuration
-```
 umutextstats inspect \
-    digital-platform-language-jargon \
-    tweet.txt \
-    --config configs/social_media.yaml
-```
-
----
-
-# Output Formats
-
-Supported output formats:
-
-```text
-.csv
-.json
-```
-
-Outputs include:
-
-- Feature matrices
-- Dataset summaries
-- Feature rankings
-- Aggregate/group statistics
-
-
----
-## UNIX Pipes and Standard Input
-UMUTextStats supports UNIX pipes and standard streams, making it easy to integrate into shell workflows.
-
-### Analyze from standard input
-
-```bash
-echo 'tweet
-hola mundo
-esto es una prueba' \
-| umutextstats analyze - -t tweet --only stylometry --no-stanza
-```
-
-### Analyze and summarize in a single pipeline
-
-```bash
-cat dataset.csv \
-| umutextstats analyze - -t tweet \
-    --only stylometry \
-    --head 100 \
-    --no-stanza \
-| umutextstats summarize - \
-    --rank-by mean \
-    --top 10
-```
-
-### Combine multiple feature families
-
-```bash
-cat dataset.csv \
-| umutextstats analyze - -t tweet \
-    --only 'stylometry|errors|register' \
-| umutextstats summarize - \
-    --rank-by nonzero_ratio
-```
-
-### Save intermediate features while still using pipes
-
-```bash
-cat dataset.csv \
-| umutextstats analyze - -t tweet -o features.csv
-
-umutextstats summarize features.csv \
-    --rank-by mean \
-    --top 20
-```
-
-### Quick exploratory analysis
-
-```bash
-cat dataset.csv \
-| umutextstats analyze - -t tweet \
-    --head 20 \
-    --only psycholinguistic-processes \
-| umutextstats summarize - \
-    --sparse-threshold 0.01
-```
-
----
-
-## Cache Management
-
-`umutextstats` includes a local cache system to avoid recomputing
-expensive NLP pipelines, embeddings, and feature extraction steps.
-
-The cache is automatically invalidated when relevant processing
-parameters change (for example processors, GPU usage, or batch sizes).
-
----
-
-### Show cache information
-
-Display cache directory, total files, and size:
-
-```bash
-umutextstats cache info
-```
-
-Example output:
-
-```text
-Cache dir: .umutextstats_cache
-Exists: True
-Files: 182
-Size: 4.2 GB
-```
-
----
-
-### List cache files
-
-Show cached files ordered by most recent usage:
-
-```bash
-umutextstats cache list
-```
-
-Limit the number of displayed files:
-
-```bash
-umutextstats cache list --limit 100
-```
-
-Example output:
-
-```text
-2025-08-12 11:30:42      12.4 MB  stanza/abc123.pkl
-2025-08-12 11:28:01      84.1 MB  embeddings/def456.parquet
-```
-
----
-
-### Prune old cache files
-
-Delete cache files older than a given number of days:
-
-```bash
-umutextstats cache prune --older-than-days 30
-```
-
-Skip confirmation:
-
-```bash
-umutextstats cache prune --older-than-days 30 --yes
-```
-
----
-
-### Clear the entire cache
-
-Delete the full cache directory:
-
-```bash
-umutextstats cache clear
-```
-
-Skip confirmation:
-
-```bash
-umutextstats cache clear --yes
-```
-
----
-
-### Custom cache directory
-
-All cache commands support a custom cache directory:
-
-```bash
-umutextstats cache info --cache-dir .cache_dev
-```
-
----
-
----
-
-# Configuration System
-
-UMUTextStats uses a hierarchical configuration system to define linguistic dimensions, feature groups, dictionaries and extraction strategies.
-
-The default configuration is distributed as a YAML file, while legacy XML configurations are still supported for compatibility.
-
----
-
-## Validate configuration files
-
-Validate a configuration file and detect common issues:
-
-```bash
-umutextstats config validate default.yaml
-```
-
-Validation checks currently include:
-
-- Duplicated dimension keys
-- Unknown dimension classes
-- Unknown composite strategies
-- Invalid ratio definitions
-- Missing required parameters
-
-Example output:
-
-```text
-[error] stylometry-words: Duplicated dimension key.
-[error] readability: Unknown class: UnknownDimension
-```
-
----
-
-## Inspect the configuration tree
-
-Print the hierarchical dimension tree:
-
-```bash
-umutextstats config tree
-```
-
-Limit the displayed depth:
-
-```bash
-umutextstats config tree --max-depth 2
-```
-
-Example output:
-
-```text
-└── morphosyntax
-    ├── morphosyntax-gender
-    │   ├── morphosyntax-gender-feminine
-    │   └── morphosyntax-gender-masculine
-    └── morphosyntax-number
+  digital-platform-language-jargon \
+  tweet.txt \
+  --config configs/social_media.yaml
 ```
 
 ---
 
 ## Custom configurations
 
-Use a custom configuration file during analysis:
+Use `--config` with `extract` or other configuration-aware commands:
 
 ```bash
-umutextstats analyze dataset.csv \
-    -t tweet \
-    -c custom_config.yaml \
-    -o features.csv
+umutextstats extract dataset.csv \
+  --text-column text \
+  --config path/to/config.yaml \
+  --output analysis.jsonl
 ```
 
-Both YAML and legacy XML configuration files are supported.
+Both YAML and legacy XML configurations are supported.
 
 ---
 
+## Documentation
 
-
-### Notes
-
-- Cache keys are parameter-aware.
-- Different NLP processor configurations generate different cache entries.
-- Cache cleanup is safe and only removes cached artifacts.
-- Recommended for large NLP pipelines and embedding workflows.
-
----
-
-# Feature Analysis
-
-UMUTextStats includes utilities for:
-
-- Descriptive statistics
-- Feature ranking
-- Sparse feature detection
-- Zero-only feature detection
-
-Future analysis modules may include:
-
-- Mutual Information
-- Information Gain
-- Effect Size
-- Discriminative feature analysis
-- Stylometric profiling
+- [Installation](docs/installation.md)
+- [Command-line interface](docs/cli.md)
+- [Configuration](docs/configuration.md)
+- [Structured JSONL format](docs/structured-jsonl.md)
+- [Python API](docs/python-api.md)
+- [Cache management](docs/cache.md)
+- [Development](docs/development.md)
 
 ---
 
-# Development
+## Development
 
-Run tests with:
+Run the test suite with:
 
 ```bash
 pytest
 ```
 
----
-
-# Notes
-
-This project is still under development.
-
-Results, APIs and internal feature implementations may change while the Python version is being aligned with the original UMUTextStats behavior.
-
+UMUTextStats Python is under active development. Interfaces, configuration formats and feature implementations may evolve while the Python version is aligned with and extended beyond the original system.
 
 ---
 
+## Citation
 
-### Acknowledgements
-This work is part of the research project AIInFunds (PDC2021-121112-I00), funded by MCIN/AEI/10.13039/501100011033 and by the European Union NextGenerationEU/PRTR. This work is also part of the research project LaTe4PSP (PID2019-107652RB-I00), funded by MCIN/AEI/10.13039/501100011033. Besides, it was partially supported by Fundacion Séneca -the Regional Agency for Science and Technology of Murcia (Spain)- through project 20963/PI/18. In addition, José Antonio García-Díaz is supported by Banco Santander and the University of Murcia through the Doctorado Industrial programme
-
-### Citation
-```
+```bibtex
 @inproceedings{garcia2022umutextstats,
   title={Umutextstats: A linguistic feature extraction tool for spanish},
-  author={Garc{\'\i}a-D{\'\i}az, Jos{\'e} Antonio and Vivancos-Vicente, Pedro Jos{\'e} and Almela, Angela and Valencia-Garc{\'\i}a, Rafael},
+  author={Garc{\'\i}a-D{\'\i}az, Jos{\'e} Antonio and
+          Vivancos-Vicente, Pedro Jos{\'e} and
+          Almela, Angela and
+          Valencia-Garc{\'\i}a, Rafael},
   booktitle={Proceedings of the thirteenth language resources and evaluation conference},
   pages={6035--6044},
   year={2022}
 }
 ```
+
+---
+
+## Acknowledgements
+
+This work is part of the research project AIInFunds (PDC2021-121112-I00), funded by MCIN/AEI/10.13039/501100011033 and by the European Union NextGenerationEU/PRTR.
+
+It is also part of the research project LaTe4PSP (PID2019-107652RB-I00), funded by MCIN/AEI/10.13039/501100011033.
+
+The project was partially supported by Fundación Séneca, the Regional Agency for Science and Technology of Murcia, through project 20963/PI/18.
+
+José Antonio García-Díaz was supported by Banco Santander and the University of Murcia through the Doctorado Industrial programme.
