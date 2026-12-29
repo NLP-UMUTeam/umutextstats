@@ -153,3 +153,24 @@ def test_enclitics_result_contains_multiple_matches():
         "damelo",
         "cometelo",
     ]
+
+
+def test_reuse_compiled_dictionary_across_instances():
+    from umutextstats.dimensions.enclitics_personal_pronouns import _compile_patterns
+
+    _compile_patterns.cache_clear()
+    first = compute(["quiero hacerlo ahora"])
+    second = compute(["dámelo ahora"])
+    assert round(first[0], 2) == 33.33
+    assert second == [50.0]
+    assert _compile_patterns.cache_info().hits == 1
+    assert _compile_patterns.cache_info().misses == 1
+
+
+def test_cache_respects_dictionary_content_and_order():
+    from umutextstats.dimensions.enclitics_personal_pronouns import _compile_patterns
+
+    old = _compile_patterns(("da", "hacer"))
+    new = _compile_patterns(("hacer", "da", "da"))
+    assert [p.pattern for p in new] == [old[1].pattern, old[0].pattern, old[0].pattern]
+    assert _compile_patterns.cache_info().currsize == 1

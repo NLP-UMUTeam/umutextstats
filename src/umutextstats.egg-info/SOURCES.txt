@@ -10,7 +10,6 @@ src/umutextstats/cache/__init__.py
 src/umutextstats/cache/cache.py
 src/umutextstats/cli/__init__.py
 src/umutextstats/cli/aggregate.py
-src/umutextstats/cli/analyze.py
 src/umutextstats/cli/cache.py
 src/umutextstats/cli/command.py
 src/umutextstats/cli/config.py
@@ -19,6 +18,7 @@ src/umutextstats/cli/extract.py
 src/umutextstats/cli/inspect.py
 src/umutextstats/cli/main.py
 src/umutextstats/cli/position.py
+src/umutextstats/cli/serve.py
 src/umutextstats/cli/summarize.py
 src/umutextstats/cli/vectorize.py
 src/umutextstats/common/__init__.py
@@ -325,6 +325,10 @@ src/umutextstats/resources/dictionaries/words-feminine.txt
 src/umutextstats/resources/dictionaries/words-inclusive.txt
 src/umutextstats/resources/dictionaries/words-masculine.txt
 src/umutextstats/resources/dictionaries/work.txt
+src/umutextstats/server/__init__.py
+src/umutextstats/server/app.py
+src/umutextstats/server/manager.py
+src/umutextstats/server/uploads.py
 src/umutextstats/summary/__init__.py
 src/umutextstats/summary/aggregate.py
 src/umutextstats/summary/ranking.py
@@ -414,6 +418,7 @@ tests/test_preprocessing_sms.py
 tests/test_preprocessing_social.py
 tests/test_ranking.py
 tests/test_ratio_dimension_consistency.py
+tests/test_server.py
 tests/test_statistics.py
 tests/test_structured_jsonl.py
 tests/test_structured_jsonl_evidence_descriptor.py

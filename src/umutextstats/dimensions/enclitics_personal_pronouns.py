@@ -1,4 +1,5 @@
 import unicodedata
+from functools import lru_cache
 
 import pandas as pd
 import regex as re
@@ -9,6 +10,19 @@ from umutextstats.inspection.iterable_inspectable_dimension import IterableInspe
 from umutextstats.dimensions.results import DimensionComputation
 from umutextstats.text.patterns import ENCLITIC_REGEX
 from umutextstats.text.tokenization import get_lexical_tokens
+
+
+@lru_cache(maxsize=1)
+def _compile_patterns(verbs: tuple[str, ...]) -> tuple:
+    """Reuse the last ordered dictionary, including duplicates, never user text."""
+    return tuple(
+        re.compile(
+            rf"(?<!\p{{L}}){re.escape(verb)}"
+            rf"{ENCLITIC_REGEX}(?!\p{{L}})",
+            re.IGNORECASE,
+        )
+        for verb in verbs
+    )
 
 
 def remove_accents(text: str) -> str:
@@ -62,16 +76,8 @@ class EncliticsPersonalPronounsDictionary(IterableInspectableDimension):
             for verb in verbs
         ]
 
-        # Compile all regex patterns once. This avoids rebuilding them
-        # for every row during compute() or compute_single().
-        self.patterns = [
-            re.compile(
-                rf"(?<!\p{{L}}){re.escape(verb)}"
-                rf"{ENCLITIC_REGEX}(?!\p{{L}})",
-                re.IGNORECASE,
-            )
-            for verb in self.verbs
-        ]
+        # Keep a private list, sharing only immutable patterns across requests.
+        self.patterns = list(_compile_patterns(tuple(self.verbs)))
 
     @classmethod
     def from_config(

@@ -14,7 +14,10 @@ from umutextstats.cli.summarize import COMMAND as SUMMARIZE_COMMAND
 from umutextstats.cli.vectorize import COMMAND as VECTORIZE_COMMAND
 from umutextstats.cli.position import COMMAND as POSITION_COMMAND
 
+from umutextstats.cli.serve import COMMAND as SERVE_COMMAND
+
 COMMANDS = [
+    SERVE_COMMAND,
     EXTRACT_COMMAND,
     SUMMARIZE_COMMAND,
     AGGREGATE_COMMAND,
