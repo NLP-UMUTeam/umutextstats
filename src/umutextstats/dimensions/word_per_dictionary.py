@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,12 @@ from umutextstats.text.patterns import (
     POS_ITEM_REGEX,
 )
 from umutextstats.text.tokenization import get_lexical_tokens
+
+
+@lru_cache(maxsize=50_000)
+def _compile_dictionary_pattern(pattern: str) -> re.Pattern:
+    """Share compiled dictionary expressions across instances, never document text."""
+    return re.compile(pattern, re.IGNORECASE)
 
 
 class WordPerDictionary(IterableInspectableDimension):
@@ -611,7 +618,7 @@ class WordPerDictionary(IterableInspectableDimension):
         kind: str,
     ):
         """
-        Compile dictionary entries once.
+        Keep order and duplicates in a private list of shared patterns.
         """
         patterns = []
 
@@ -626,12 +633,7 @@ class WordPerDictionary(IterableInspectableDimension):
             )
 
             try:
-                patterns.append(
-                    re.compile(
-                        pattern,
-                        re.IGNORECASE,
-                    )
-                )
+                patterns.append(_compile_dictionary_pattern(pattern))
             except re.error as exc:
                 raise ValueError(
                     "Invalid regex in dictionary "
