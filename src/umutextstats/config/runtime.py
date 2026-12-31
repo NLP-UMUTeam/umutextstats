@@ -10,10 +10,16 @@ Profile = Literal["basic", "full"]
 class NLPSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     backend: Literal["stanza"] | None = "stanza"
+    input_column: Literal["text_clean", "text_norm", "text_raw"] = "text_norm"
     processors: list[Name] = Field(
         default_factory=lambda: ["tokenize", "mwt", "pos", "lemma", "ner", "depparse"],
         min_length=1,
     )
+
+    @property
+    def inspection_column(self) -> str:
+        # Legacy inspect --annotate passed the raw file to Stanza.
+        return self.input_column if "input_column" in self.model_fields_set else "text_raw"
 
     @field_validator("processors")
     @classmethod

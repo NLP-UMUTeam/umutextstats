@@ -53,7 +53,7 @@ def config_to_dict(config: UMUTextStatsConfig) -> dict[str, Any]:
     return _clean_dict(
         {
             "language": config.language,
-            "nlp": config.nlp.model_dump(),
+            "nlp": config.nlp.model_dump(exclude_unset=True),
             "server": config.server.model_dump(),
             "directory_folder": config.directory_folder,
             "dimensions": [

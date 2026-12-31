@@ -15,6 +15,7 @@ from umutextstats.config.inspect import (
     render_match_distribution,
     render_segmented_text,
 )
+from umutextstats.preprocessing import stanza_inspection_text
 from umutextstats.nlp.stanza_annotator import (
     StanzaAnnotator,
     format_tagged_dep,
@@ -99,9 +100,8 @@ def run_inspect(
             raise SystemExit("--annotate requires nlp.backend: stanza")
         annotator = StanzaAnnotator(**config.stanza_options())
 
-        docs = annotator.annotate_texts(
-            [text]
-        )
+        stanza_text = stanza_inspection_text(text, config.nlp.inspection_column)
+        docs = annotator.annotate_texts([stanza_text])
 
         doc = docs[0]
 

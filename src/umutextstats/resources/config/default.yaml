@@ -3,6 +3,7 @@ directory_folder: es
 
 nlp:
   backend: stanza
+  input_column: text_clean
   processors: [tokenize, mwt, pos, lemma, ner, depparse]
 
 server:

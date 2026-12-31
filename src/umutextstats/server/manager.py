@@ -17,7 +17,7 @@ from umutextstats.config.runtime import Profile
 from umutextstats.extraction import ExtractionEngine
 from umutextstats.nlp import StanzaAnnotator, annotate_dataframe_with_stanza
 from umutextstats.output import write_structured_jsonl_stream
-from umutextstats.preprocessing import preprocess_dataframe
+from umutextstats.preprocessing import prepare_stanza_input, preprocess_dataframe
 
 BASIC_KEYS = "stylometry-corpus|document-structure"
 
@@ -119,7 +119,9 @@ class PipelineManager:
                 self._ensure_model()
                 # A shared filename cache key would mix unrelated HTTP requests.
                 frame = annotate_dataframe_with_stanza(
-                    frame, input_path="-", annotator=self.annotator,
+                    prepare_stanza_input(frame, config.nlp.input_column),
+                    input_column=config.nlp.input_column,
+                    input_path="-", annotator=self.annotator,
                     use_cache=False, write_cache=False,
                 )
             frame = add_common_features(frame)
@@ -142,4 +144,6 @@ class PipelineManager:
                         for source in record.get("reference_lengths", {})
                         if source != "text_raw"
                     }
+                    if use_stanza and config.nlp.input_column == "text_clean":
+                        record["references"]["text_clean"] = frame["text_clean"].iat[i]
             return {"profile": profile, "metadata": metadata, "documents": records}

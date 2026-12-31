@@ -16,6 +16,7 @@ from umutextstats.output import (
     write_output,
     write_structured_jsonl_stream,
 )
+from umutextstats.preprocessing import prepare_stanza_input
 from umutextstats.preprocessing.pipeline import (
     preprocess_dataframe_cached,
 )
@@ -251,7 +252,8 @@ def run_extract(
     if not args.no_stanza and config.nlp.backend == "stanza":
         with profiler.track("nlp", "stanza"):
             df = annotate_dataframe_with_stanza(
-                df,
+                prepare_stanza_input(df, config.nlp.input_column),
+                input_column=config.nlp.input_column,
                 input_path=args.input,
                 cache=cache,
                 use_cache=read_cache,

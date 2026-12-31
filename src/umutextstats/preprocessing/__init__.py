@@ -25,3 +25,25 @@ def preprocess_dataframe(
         df[output_column] = df[input_column].apply(normalizer.normalize)
 
     return df
+
+
+def prepare_stanza_input(df, input_column: str):
+    """Build only the requested representation, never trust an imported text_clean."""
+    if input_column == "text_clean":
+        return preprocess_dataframe(
+            df,
+            input_column="text_raw",
+            output_column="text_clean",
+            normalizer=default_normalizer(preserve_case=True),
+            show_progress=False,
+        )
+    if input_column not in ("text_raw", "text_norm"):
+        raise ValueError(f"Unknown Stanza input column: {input_column}")
+    return df
+
+
+def stanza_inspection_text(text: str, input_column: str) -> str:
+    """Apply the same normalization to a single file as to a corpus document."""
+    if input_column == "text_raw":
+        return text
+    return default_normalizer(preserve_case=input_column == "text_clean").normalize(text)
