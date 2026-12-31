@@ -110,3 +110,64 @@ def test_metadata_in_json_endpoints():
     for path, data in [("/analyze", doc), ("/analyze/batch", {"documents": [doc]})]:
         r = client.post(path, json=data)
         assert r.json()["documents"][0]["metadata"] == doc["metadata"]
+
+
+def test_reference_opt_in_preserves_existing_response():
+    assert client.get("/capabilities").json()["include_references"] == {
+        "supported": True, "default": False,
+    }
+    payload = {"text": "¡HOLA! 😊\n\nMurcia", "metadata": {"label": "test"}}
+    original = client.post("/analyze", json=payload).json()
+    assert "references" not in original["documents"][0]
+    enriched = client.post("/analyze", json={**payload, "include_references": True}).json()
+    record = enriched["documents"][0]
+    refs = record.pop("references")
+    assert enriched == original
+    assert "text_raw" not in refs
+    assert "murcia" in refs["text_norm"]
+    for source, length in record["reference_lengths"].items():
+        text = record["text"] if source == "text_raw" else refs[source]
+        assert len(text) == length
+
+
+def test_batch_and_upload_use_independent_references():
+    docs = [{"id": "a", "text": "UNO"}, {"id": "a", "text": "DOS"}]
+    batch = client.post("/analyze/batch", json={
+        "include_references": True, "documents": docs,
+    })
+    files = client.post("/analyze/files", files={"files": ("test.txt", "UNO\nDOS")},
+                        data={"include_references": "true", "txt_mode": "line"})
+    for response in (batch, files):
+        assert response.status_code == 200
+        records = response.json()["documents"]
+        assert [r["references"]["text_norm"] for r in records] == ["uno", "dos"]
+    assert files.json()["documents"][1]["source"]["line"] == 2
+
+
+def test_reference_field_requires_boolean():
+    response = client.post("/analyze", json={"include_references": ["text"], "text": "Hola"})
+    assert response.status_code == 422
+
+
+def test_full_reference_matches_actual_pos_extractor(monkeypatch):
+    from umutextstats.server.app import manager as service
+    tagged = "el__(DET)(Gender=Masc), día__(NOUN)(Gender=Masc), maría__(PROPN)(Gender=Fem)"
+    def annotate(frame, **kwargs):
+        frame["tagged_pos"] = tagged
+        return frame
+
+    config = manager.filter_config(manager.load_config(), "morphosyntax-gender")
+    monkeypatch.setattr(manager, "configuration", lambda profile: config)
+    monkeypatch.setattr(manager, "annotate_dataframe_with_stanza", annotate)
+    monkeypatch.setattr(service, "annotator", object())
+    response = client.post("/analyze", json={
+        "text": "El día María", "profile": "full", "include_references": True,
+    })
+    assert response.status_code == 200
+    record = response.json()["documents"][0]
+    key = "morphosyntax-gender-words-feminine"
+    source = response.json()["metadata"]["dimension_metadata"][key]["evidence"]["source"]
+    ref = record["references"][source]
+    assert ref == tagged
+    hit, = record["dimensions"][key]["evidence"]
+    assert ref[hit["start"]:hit["end"]] == hit["text"] == "maría"

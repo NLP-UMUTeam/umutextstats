@@ -28,3 +28,22 @@ POST /analyze/files accepts multipart form data. Repeat files for each UTF-8 TXT
     curl -sS http://127.0.0.1:8020/analyze/files -F files=@articles.csv -F files=@lines.txt -F txt_mode=line -F profile=basic
 
 All analysis endpoints accept document metadata as a JSON object and return it per document. Uploads keep extra fields in metadata. JSONL can also supply nested metadata if keys do not collide. CSV values stay strings. Missing IDs default to the zero-based corpus position. IDs can repeat. Use array position for navigation. Each upload record includes source.file, source.file_index and source.line (one-based, final physical line for CSV records). Invalid inputs reject the entire batch before analysis.
+
+## Optional evidence references
+
+Pass the boolean include_references at the root of /analyze or /analyze/batch JSON,
+or as a multipart field in /analyze/files. It defaults to false. Check
+GET /capabilities for include_references.supported before requesting this option.
+
+    curl -sS http://127.0.0.1:8020/analyze -H 'Content-Type: application/json' -d '{"text":"¡Hola, María! 😊","profile":"full","include_references":true}'
+
+When enabled, documents[i].references contains the exact strings used by the
+extractor for sources in reference_lengths except text_raw, which is already
+available as documents[i].text. The keys depend on the profile and dimensions.
+Read the source and unit from metadata.dimension_metadata[key].evidence.
+For character offsets, use zero-based Unicode code points and an exclusive end
+(Array.from(reference).slice(start, end).join('') in JavaScript). Some extractors
+apply additional transformations such as accent removal. Tagged offsets index
+the tagged string, not the original text. Do not infer word alignment from
+substring search. The option increases response size and includes linguistic
+annotations; request it only where needed.

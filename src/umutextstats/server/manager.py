@@ -43,7 +43,7 @@ class PipelineManager:
         self.annotator = None
         self.lock = Lock()
 
-    def analyze(self, documents, profile: Profile):
+    def analyze(self, documents, profile: Profile, *, include_references: bool = False):
         with self.lock:
             texts = [d.text for d in documents]
             frame = pd.DataFrame({"text_raw": texts, "text": texts})
@@ -70,4 +70,13 @@ class PipelineManager:
                      text=doc.text, metadata=doc.metadata)
                 for i, (doc, line) in enumerate(zip(documents, stream, strict=True))
             ]
+            if include_references:
+                # Evidence descriptors determine the sources, never client-supplied keys.
+                # text_raw already travels in record["text"].
+                for i, record in enumerate(records):
+                    record["references"] = {
+                        source: frame[source].iat[i]
+                        for source in record.get("reference_lengths", {})
+                        if source != "text_raw"
+                    }
             return {"profile": profile, "metadata": metadata, "documents": records}

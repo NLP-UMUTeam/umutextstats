@@ -43,12 +43,14 @@ class Document(BaseModel):
 
 class Analyze(Document):
     profile: Profile = "basic"
+    include_references: bool = False
 
 
 class Batch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     documents: list[Document] = Field(min_length=1, max_length=MAX_DOCS)
     profile: Profile = "basic"
+    include_references: bool = False
 
 
 @app.get("/health")
@@ -61,6 +63,7 @@ def capabilities():
     return {
         "language": "es", "schema_version": SCHEMA_VERSION,
         "default_profile": "basic", "profiles": ["basic", "full"],
+        "include_references": {"supported": True, "default": False},
         "stanza_installed": find_spec("stanza") is not None,
         "stanza_loaded": manager.annotator is not None,
         "uploads": {"formats": FORMATS, "txt_modes": ["file", "line"],
@@ -75,11 +78,11 @@ def features(profile: Profile = "basic"):
     return {"profile": profile, "dimensions": catalogue(configuration(profile).dimensions)}
 
 
-def extract(documents, profile):
+def extract(documents, profile, include_references):
     if sum(len(d.text) for d in documents) > MAX_TOTAL:
         raise HTTPException(413, "Too many characters in batch")
     try:
-        return manager.analyze(documents, profile)
+        return manager.analyze(documents, profile, include_references=include_references)
     except ModelUnavailable as exc:
         logging.getLogger(__name__).exception("Stanza initialization failed")
         raise HTTPException(503, str(exc)) from exc
@@ -87,18 +90,19 @@ def extract(documents, profile):
 
 @app.post("/analyze")
 def analyze(request: Analyze):
-    return extract([request], request.profile)
+    return extract([request], request.profile, request.include_references)
 
 
 @app.post("/analyze/batch")
 def batch(request: Batch):
-    return extract(request.documents, request.profile)
+    return extract(request.documents, request.profile, request.include_references)
 
 
 @app.post("/analyze/files")
 def upload(
     files: list[UploadFile] = File(...),
     profile: Profile = Form("basic"),
+    include_references: bool = Form(False),
     txt_mode: Literal["file", "line"] = Form("file"),
     text_key: str = Form("text"),
     id_key: str = Form("id"),
@@ -116,7 +120,7 @@ def upload(
             error = exc.errors()[0]
             detail = f"{where}: {error['loc'][0]}: {error['msg']}"
             raise HTTPException(422, detail) from exc
-    result = extract(documents, profile)
+    result = extract(documents, profile, include_references)
     for record, source in zip(result["documents"], sources, strict=True):
         record["source"] = source
     return result
