@@ -16,6 +16,8 @@ from umutextstats.config.params import (
 )
 from umutextstats.dictionaries import DictionaryLoader
 from umutextstats.dimensions.results import DimensionComputation
+from umutextstats.evidence.descriptors import EvidenceDescriptor
+from umutextstats.inspection.models import InspectMatch
 from umutextstats.inspection.iterable_inspectable_dimension import (
     IterableInspectableDimension,
 )
@@ -56,12 +58,16 @@ class WordPerDictionary(IterableInspectableDimension):
         percentage: bool = True,
         use_regex: bool = True,
         dictionary_loader: DictionaryLoader | None = None,
+        match_on: str = "text",
     ):
         super().__init__(
             key=key,
             input_column=input_column,
         )
 
+        if match_on not in ("text", "word", "lemma"):
+            raise ValueError(f"{key}: match_on must be text, word or lemma")
+        self.match_on = match_on
         self.dictionary_name = dictionary_name
         self.dictionary = dictionary_name
         self.percentage = percentage
@@ -143,6 +149,7 @@ class WordPerDictionary(IterableInspectableDimension):
         """
         return cls(
             key=dimension.key,
+            match_on=param(dimension, "match_on", "text"),
             dictionary_name=dictionary_param(
                 dimension
             ),
@@ -168,10 +175,13 @@ class WordPerDictionary(IterableInspectableDimension):
     def compute_single(
         self,
         row: pd.Series,
-    ) -> float | int:
+    ) -> float | int | None:
         """
         Compute the dictionary count or percentage for one row.
         """
+        if self.match_on != "text":
+            return self._token_result(row.to_frame().T).values.iloc[0]
+
         text = self.get_text(row)
 
         tagged_pos = (
@@ -223,6 +233,9 @@ class WordPerDictionary(IterableInspectableDimension):
         matches are then reused to derive the count and serializable
         evidence.
         """
+        if self.match_on != "text":
+            return self._token_result(df)
+
         texts = self.get_text_series(df)
 
         if self.pos_tag:
@@ -258,11 +271,11 @@ class WordPerDictionary(IterableInspectableDimension):
                 )
             )
 
-        counts = accepted_matches.apply(len)
+        evidence = accepted_matches.apply(self._matches_to_evidence)
+        return self._result_from_evidence(df, texts, evidence)
 
-        evidence = accepted_matches.apply(
-            self._matches_to_evidence
-        )
+    def _result_from_evidence(self, df, texts, evidence):
+        counts = evidence.apply(len)
 
         if not self.percentage:
             return DimensionComputation(
@@ -319,6 +332,59 @@ class WordPerDictionary(IterableInspectableDimension):
             },
         )
 
+    def _token_evidence(self, tokens):
+        """Check each syntactic word, counting each surface span at most once."""
+        seen = set()
+        hits = []
+        for token in tokens:
+            if self.pos_tag and token.get("pos") not in self.pos_tag:
+                continue
+            value = token.get(self.match_on)
+            if not value:
+                continue
+
+            if self.use_regex:
+                if not any(pattern.fullmatch(value) for pattern in self.patterns):
+                    continue
+                if any(pattern.fullmatch(value) for pattern in self.exception_patterns):
+                    continue
+            else:
+                value = value.lower()
+                if value not in self.words or value in self.exception_words:
+                    continue
+
+            start, end = token["start"], token["end"]
+            if start is None or end is None:
+                raise ValueError(f"{self.key}: matching token lacks character offsets")
+            if (start, end) not in seen:
+                hits.append({"text": token["text"], "start": start, "end": end})
+                seen.add((start, end))
+        return hits
+
+    def _token_result(self, df):
+        if "linguistic_tokens" not in df:
+            # Basic, --no-stanza and backend: null have no annotated words.
+            return DimensionComputation(
+                values=pd.Series([None] * len(df), index=df.index, dtype=object),
+                metadata={"match_on": self.match_on, "unavailable": "linguistic_tokens"},
+            )
+
+        rows = df["linguistic_tokens"]
+        sources = {token["source"] for tokens in rows for token in tokens}
+        if len(sources) > 1:
+            raise ValueError(f"{self.key}: inconsistent Stanza input columns")
+        source = next(iter(sources), "text_clean" if "text_clean" in df else self.input_column)
+        evidence = rows.apply(self._token_evidence)
+        result = self._result_from_evidence(
+            df, self.get_text_series(df, column=source), evidence
+        )
+        result.metadata.update(match_on=self.match_on, input_column=source,
+                               pos_input_column="linguistic_tokens")
+        result.evidence_descriptor = EvidenceDescriptor(
+            kind="text_span", source=source, unit="characters"
+        )
+        return result
+
     def inspect(
         self,
         row: pd.Series,
@@ -326,6 +392,18 @@ class WordPerDictionary(IterableInspectableDimension):
         """
         Inspect accepted dictionary matches for one row.
         """
+        if self.match_on != "text":
+            if "linguistic_tokens" not in row:
+                raise ValueError(f"{self.key}: use inspect --annotate for {self.match_on} matching")
+            tokens = row["linguistic_tokens"]
+            return self._build_inspection(
+                matches=[
+                    InspectMatch(match=h["text"], start=h["start"], end=h["end"])
+                    for h in self._token_evidence(tokens)
+                ],
+                discarded_matches=[],
+                offset_source=tokens[0]["source"] if tokens else self.input_column,
+            )
         text = self.get_text(row)
 
         tagged_pos = (
@@ -389,6 +467,8 @@ class WordPerDictionary(IterableInspectableDimension):
         3. discard positive candidates covered by an exception;
         4. apply the optional POS filter.
         """
+        if self.match_on != "text":
+            raise ValueError(f"{self.key}: use compute_result or inspect with linguistic_tokens")
         positive_matches = list(
             self.iter_positive_matches(text)
         )
@@ -771,6 +851,7 @@ class WordPerDictionary(IterableInspectableDimension):
         self,
         matches,
         discarded_matches,
+        offset_source=None,
     ):
         """
         Build the standard inspection result.
@@ -780,6 +861,7 @@ class WordPerDictionary(IterableInspectableDimension):
         )
 
         return DimensionInspection(
+            offset_source=offset_source,
             key=self.key,
             class_name=(
                 self.__class__.__name__
@@ -816,6 +898,9 @@ class WordPerDictionary(IterableInspectableDimension):
             ),
         ]
 
+        if self.match_on != "text":
+            parts.append(f"Match on: {self.match_on} (linguistic_tokens)")
+
         if self.pos_tag:
             parts.append(
                 "POS filter: "
@@ -824,7 +909,7 @@ class WordPerDictionary(IterableInspectableDimension):
 
             parts.append(
                 "POS input column: "
-                f"{self.pos_input_column}"
+                f"{self.pos_input_column if self.match_on == 'text' else 'linguistic_tokens'}"
             )
 
         return "\n".join(parts)

@@ -28,6 +28,7 @@ def dimension_to_dict(dimension: DimensionConfig) -> dict[str, Any]:
         "pattern": dimension.pattern,
         "universal": dimension.universal,
         "input_column": dimension.input_column,
+        "pos_tag": dimension.pos_tag,
         "percentage": (
             dimension.percentage
             if dimension.percentage is not True

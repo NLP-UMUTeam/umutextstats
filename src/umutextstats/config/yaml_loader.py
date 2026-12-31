@@ -167,6 +167,10 @@ def _load_dimension(
         dimension_key=dimension_key,
     )
 
+    if (data.get("class_name") or data.get("class")) == "WordPerDictionary":
+        if params.get("match_on", "text") not in ("text", "lemma", "word"):
+            raise ValueError(f"{dimension_key}: match_on must be text, word or lemma")
+
     return DimensionConfig(
         key=dimension_key,
         class_name=(
@@ -286,7 +290,7 @@ def load_yaml_config(
             )
         )
 
-    return UMUTextStatsConfig(
+    config = UMUTextStatsConfig(
         language=runtime.language,
         nlp=runtime.nlp,
         server=runtime.server,
@@ -299,3 +303,17 @@ def load_yaml_config(
             in dimensions_data
         ],
     )
+
+    if runtime.nlp.backend == "stanza":
+        pending = list(config.dimensions)
+        while pending:
+            dimension = pending.pop()
+            pending.extend(dimension.children)
+            mode = dimension.params.get("match_on", "text")
+            if dimension.class_name != "WordPerDictionary" or mode == "text":
+                continue
+            if mode == "lemma" and "lemma" not in runtime.nlp.processors:
+                raise ValueError(f"{dimension.key}: match_on lemma requires the lemma processor")
+            if dimension.pos_tag and "pos" not in runtime.nlp.processors:
+                raise ValueError(f"{dimension.key}: pos_tag requires the pos processor")
+    return config

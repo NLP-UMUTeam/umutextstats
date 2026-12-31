@@ -1,0 +1,24 @@
+language: es
+nlp:
+  backend: stanza
+  input_column: text_clean
+  processors: [tokenize, mwt, pos, lemma, ner, depparse]
+server:
+  default_profile: full
+
+dimensions:
+  - key: verbalizers-text
+    class: WordPerDictionary
+    dictionary: suffixes-verbalizers
+    pos_tag: VERB
+    match_on: text
+  - key: verbalizers-word
+    class: WordPerDictionary
+    dictionary: suffixes-verbalizers
+    pos_tag: VERB
+    match_on: word
+  - key: verbalizers-lemma
+    class: WordPerDictionary
+    dictionary: suffixes-verbalizers
+    pos_tag: VERB
+    match_on: lemma

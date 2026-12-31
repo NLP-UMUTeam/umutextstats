@@ -16,6 +16,7 @@ from umutextstats.config.inspect import (
     render_segmented_text,
 )
 from umutextstats.preprocessing import stanza_inspection_text
+from umutextstats.nlp.linguistic_tokens import linguistic_tokens
 from umutextstats.nlp.stanza_annotator import (
     StanzaAnnotator,
     format_tagged_dep,
@@ -106,6 +107,9 @@ def run_inspect(
         doc = docs[0]
 
         annotations = {
+            "linguistic_tokens": linguistic_tokens(
+                doc, stanza_text, config.nlp.inspection_column
+            ),
             "tagged_pos": format_tagged_pos(
                 doc
             ),
@@ -120,12 +124,18 @@ def run_inspect(
             ),
         }
 
+        if config.nlp.inspection_column == "text_clean":
+            annotations["text_clean"] = stanza_text
+
     inspection = inspect_dimension_text(
         config=config,
         key=args.key,
         text=text,
         annotations=annotations,
     )
+
+    if args.annotate and getattr(inspection, "offset_source", None) == config.nlp.inspection_column:
+        text = stanza_text
 
     console = Console()
 
