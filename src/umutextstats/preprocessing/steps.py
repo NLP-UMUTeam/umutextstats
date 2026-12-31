@@ -94,7 +94,7 @@ class RemoveRetweetMarkerStep(NormalizationStep):
 # =========================
 
 class RemoveRepeatedCharsStep(NormalizationStep):
-    _repeated_re = re.compile(r"(.)\1{2,}", re.UNICODE)
+    _repeated_re = re.compile(r"([^\d\n])\1{2,}", re.UNICODE)
 
     def apply(self, text: str) -> str:
         return self._repeated_re.sub(r"\1", text)

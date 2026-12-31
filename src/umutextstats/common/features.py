@@ -54,7 +54,7 @@ def add_common_features_cached(
     params = {
         "input_column": input_column,
         "columns": COMMON_FEATURE_COLUMNS,
-        "cache_version": 2,
+        "cache_version": 3,
         "head": head,
     }
 

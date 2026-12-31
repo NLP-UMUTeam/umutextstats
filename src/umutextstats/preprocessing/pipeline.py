@@ -22,7 +22,7 @@ def preprocess_dataframe_cached(
         "input_column": input_column,
         "output_column": output_column,
         "normalizer": repr([step.__class__.__name__ for step in normalizer.steps]),
-        "cache_version": 2,
+        "cache_version": 3,
         "head": head,
     }
 

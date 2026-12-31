@@ -13,7 +13,7 @@ def add_common_features_cached(
 
     params = {
         "input_column": input_column,
-        "cache_version": 2,
+        "cache_version": 3,
         "features": [
             "text_length",
             "words",

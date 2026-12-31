@@ -39,7 +39,7 @@ def annotate_dataframe_with_stanza(
         "pos_batch_size": annotator.pos_batch_size if annotator else StanzaAnnotator.pos_batch_size,
         "ner_batch_size": annotator.ner_batch_size if annotator else StanzaAnnotator.ner_batch_size,
         "batch_size_docs": annotator.batch_size_docs if annotator else StanzaAnnotator.batch_size_docs,
-        "cache_version": 1,
+        "cache_version": 2,
         "head": head,
     }
 
