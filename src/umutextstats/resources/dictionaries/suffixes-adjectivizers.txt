@@ -7,7 +7,6 @@
 \p{L}{2,}an(es)?
 \p{L}{2,}ad(es)?
 \p{L}{2,}al(es)?
-\p{L}{2,}il(es)?
 \p{L}{2,}oides?
 \p{L}{2,}entos?
 \p{L}{2,}iz[oa]s?

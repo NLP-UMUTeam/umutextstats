@@ -54,7 +54,7 @@
 
 # Más largos
 \p{L}{4,}al(es)?
-\p{L}{42}il(es)?
+\p{L}{4}il(es)?
 \p{L}{4,}ín(es)?
 \p{L}{4,}ías?
 \p{L}{4,}idos?

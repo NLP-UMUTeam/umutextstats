@@ -10,12 +10,12 @@
 \p{L}{2,}etas?
 
 NEG:visitas?
-NEG:bonitas?
-NEG:favoritas?
+NEG:bonit[oa]s?
+NEG:favorit[oa]s?
 NEG:maletas?
 NEG:camisetas?
 NEG:recetas?
-NEG:planeta?
-NEG:poeta?
-medicinas?
-esquinas?
+NEG:planetas?
+NEG:poetas?
+NEG:medicinas?
+NEG:esquinas?

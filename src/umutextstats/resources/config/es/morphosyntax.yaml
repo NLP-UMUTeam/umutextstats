@@ -26,9 +26,7 @@ dimensions:
   - key: morphosyntax-affixes
     children:
     - key: morphosyntax-affixes-suffixes
-      class: CompositeDimension
-      strategy: CompositeStrategySum
-      description: Counts how many words includes suffixes
+      description: Morphological features related to suffixation
       children:
       - key: morphosyntax-affixes-suffixes-nominals
         class: WordPerDictionary
