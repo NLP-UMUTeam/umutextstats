@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from umutextstats.config.runtime import NLPSettings, ServerSettings
+
 
 @dataclass
 class DimensionConfig:
@@ -24,3 +26,11 @@ class DimensionConfig:
 class UMUTextStatsConfig:
     directory_folder: str | None = None
     dimensions: list[DimensionConfig] = field(default_factory=list)
+    language: str = "es"
+    nlp: NLPSettings = field(default_factory=NLPSettings)
+    server: ServerSettings = field(default_factory=ServerSettings)
+
+    def stanza_options(self) -> dict[str, str]:
+        if self.nlp.backend is None:
+            raise ValueError("Stanza disabled by nlp.backend: null")
+        return {"lang": self.language, "processors": ",".join(self.nlp.processors)}

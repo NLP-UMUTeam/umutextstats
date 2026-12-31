@@ -10,7 +10,7 @@ from umutextstats.dimensions.results import DimensionComputation
 from umutextstats.inspection.scalar_inspectable_dimension import (
     ScalarInspectableDimension,
 )
-from umutextstats.text.patterns import SENTENCE_SPAN_REGEX
+from umutextstats.text.sentence import get_sentences
 from umutextstats.text.tokenization import get_lexical_tokens
 
 
@@ -188,22 +188,7 @@ class RTIEBaseDimension(
         self,
         text: str,
     ) -> list[str]:
-        """
-        Extract sentence spans from text.
-        """
-        text = (
-            ""
-            if text is None
-            else str(text)
-        )
-
-        return [
-            match.group(0).strip()
-            for match in SENTENCE_SPAN_REGEX.finditer(
-                text
-            )
-            if match.group(0).strip()
-        ]
+        return list(get_sentences(text))
 
     def _metadata(
         self,

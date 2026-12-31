@@ -22,6 +22,8 @@ def annotate_dataframe_with_stanza(
     write_cache: bool = True,
     cache: CacheManager | None = None,
     head: int | None = None,
+    lang: str = StanzaAnnotator.lang,
+    processors: str = StanzaAnnotator.processors,
 ):
     cache = cache or CacheManager()
 
@@ -31,8 +33,8 @@ def annotate_dataframe_with_stanza(
         "ner_column": ner_column,
         "morph_column": morph_column,
         "dep_column": dep_column,
-        "lang": annotator.lang if annotator else StanzaAnnotator.lang,
-        "processors": annotator.processors if annotator else StanzaAnnotator.processors,
+        "lang": annotator.lang if annotator else lang,
+        "processors": annotator.processors if annotator else processors,
         "use_gpu": annotator.use_gpu if annotator else StanzaAnnotator.use_gpu,
         "pos_batch_size": annotator.pos_batch_size if annotator else StanzaAnnotator.pos_batch_size,
         "ner_batch_size": annotator.ner_batch_size if annotator else StanzaAnnotator.ner_batch_size,
@@ -60,7 +62,7 @@ def annotate_dataframe_with_stanza(
                 df[column] = cached[column]
             return df
 
-    annotator = annotator or StanzaAnnotator()
+    annotator = annotator or StanzaAnnotator(lang=lang, processors=processors)
 
     df = annotator.annotate_dataframe(
         df,

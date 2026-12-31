@@ -248,7 +248,7 @@ def run_extract(
             head=args.head,
         )
 
-    if not args.no_stanza:
+    if not args.no_stanza and config.nlp.backend == "stanza":
         with profiler.track("nlp", "stanza"):
             df = annotate_dataframe_with_stanza(
                 df,
@@ -257,6 +257,7 @@ def run_extract(
                 use_cache=read_cache,
                 write_cache=write_cache,
                 head=args.head,
+                **config.stanza_options(),
             )
 
     with profiler.track("common", "features"):

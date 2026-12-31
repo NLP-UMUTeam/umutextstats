@@ -8,6 +8,7 @@ dimensions:
     children:
     - key: errors-orthographics-sentences-starting-in-lowercase
       class: ErrorCapitalizationStartingWithLowerCaseDimension
+      input_column: text_raw
       description: Percentage of sentences that start in lowercase
     - key: errors-orthographics-misspelled-words
       class: ErrorMispellingDimension
@@ -24,9 +25,11 @@ dimensions:
     children:
     - key: errors-sentences-starting-with-numbers
       class: ErrorStyleSentencesStartingWithNumbers
+      input_column: text_raw
       description: Sentences that starts with numbers
     - key: errors-sentences-starting-with-the-same-word
       class: ErrorStyleSentencesStartingWithTheSameWord
+      input_column: text_raw
       description: Sentences that starts with the same word
   - key: errors-performance
     class: CompositeDimension

@@ -12,6 +12,7 @@ from umutextstats.inspection.scalar_inspectable_dimension import (
     ScalarInspectableDimension,
 )
 from umutextstats.text.patterns import LEXICAL_TOKEN_REGEX
+from umutextstats.text.sentence import count_sentences
 from umutextstats.text.syllables import count_syllables_text
 
 
@@ -358,56 +359,13 @@ class SyllableCountDimension(ScalarInspectableDimension):
 
 
 class SentenceCountDimension(ScalarInspectableDimension):
-    """
-    Count sentences using sentence-ending punctuation.
+    """Count sentences in the configured input column."""
 
-    Empty texts return 0. Non-empty texts without punctuation return 1.
-    """
+    def compute_single(self, row: pd.Series) -> int:
+        return count_sentences(self.get_text(row))
 
-    def compute_single(
-        self,
-        row: pd.Series,
-    ) -> int:
-        """
-        Compute sentence count for a single row.
-        """
-        text = self.get_text(row).strip()
-
-        if not text:
-            return 0
-
-        count = len(
-            re.findall(
-                r"[.!?]+",
-                text,
-            )
-        )
-
-        return count if count > 0 else 1
-
-    def compute(
-        self,
-        df: pd.DataFrame,
-    ) -> pd.Series:
-        """
-        Compute sentence count for all rows.
-
-        If the DataFrame already contains `sentence_count`, reuse it.
-        """
-        if "sentence_count" in df.columns:
-            return df["sentence_count"]
-
-        text = self.get_text_series(df).str.strip()
-
-        sentence_count = text.str.count(
-            r"[.!?]+"
-        )
-
-        return sentence_count.where(
-            (text == "")
-            | (sentence_count > 0),
-            1,
-        )
+    def compute(self, df: pd.DataFrame) -> pd.Series:
+        return self.get_text_series(df).apply(count_sentences)
 
     def compute_result(
         self,
@@ -424,8 +382,6 @@ class SentenceCountDimension(ScalarInspectableDimension):
             metadata={
                 "measure": "count",
                 "unit": "sentences",
-                "segmentation_method": (
-                    "sentence_ending_punctuation"
-                ),
+                "segmentation_method": "sentence_spans",
             },
         )

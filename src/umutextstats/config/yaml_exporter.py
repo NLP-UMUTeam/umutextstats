@@ -52,6 +52,9 @@ def dimension_to_dict(dimension: DimensionConfig) -> dict[str, Any]:
 def config_to_dict(config: UMUTextStatsConfig) -> dict[str, Any]:
     return _clean_dict(
         {
+            "language": config.language,
+            "nlp": config.nlp.model_dump(),
+            "server": config.server.model_dump(),
             "directory_folder": config.directory_folder,
             "dimensions": [
                 dimension_to_dict(dimension)

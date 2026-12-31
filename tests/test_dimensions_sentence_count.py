@@ -65,8 +65,8 @@ def test_sentence_without_final_punctuation():
     assert compute(["Esto es una frase sin punto"]) == [1]
 
 
-def test_mixed_case():
-    assert compute(["Hola mundo. Esto es una prueba sin final"]) == [1]
+def test_count_final_unpunctuated_sentence_after_period():
+    assert compute(["Hola mundo. Esto es una prueba sin final"]) == [2]
 
 
 # =========================

@@ -1,4 +1,15 @@
+language: es
 directory_folder: es
+
+nlp:
+  backend: stanza
+  processors: [tokenize, mwt, pos, lemma, ner, depparse]
+
+server:
+  preload: true
+  warmup: true
+  default_profile: basic
+
 includes:
 - es/phonetics.yaml
 - es/morphosyntax.yaml

@@ -1,120 +1,84 @@
+from collections.abc import Iterator
 from functools import lru_cache
+from typing import NamedTuple
 
 import regex as re
 
-from umutextstats.text.patterns import (
-    ABBREVIATIONS,
-    SENTENCE_END_REGEX,
-    SENTENCE_SPAN_REGEX,
+from umutextstats.text.patterns import ABBREVIATIONS, SENTENCE_END_REGEX
+
+
+class SentenceSpan(NamedTuple):
+    """Offsets are Python character indices into the input, end exclusive."""
+
+    text: str
+    start: int
+    end: int
+
+
+# Keep punctuation inside addresses, but leave final punctuation for the
+# boundary scanner. Restrict bare domains so "Hola.Adiós" still splits.
+_ADDRESS = re.compile(
+    r'''(?ix)
+    (?<![\w.+-])
+    (?:
+        (?:https?://|www\.)[^\s<>"«»]+
+        | [\w.%+-]+@(?:[\w-]+\.)+[a-z]{2,63}\b
+        | (?:[\w-]+\.)+(?:es|com|org|net|edu|gov|eu|io)\b
+          (?:[/?\#][^\s<>"«»]*)?
+    )
+    '''
 )
+_ABBREVIATION = re.compile(
+    r"(?i)(?<!\w)(?:" + "|".join(map(re.escape, sorted(ABBREVIATIONS))) + r")\.(?![.!?])"
+)
+_CLOSERS = "\"'»”’)]}"
+
+
+def iter_sentence_spans(text: str) -> Iterator[SentenceSpan]:
+    """Segment original text without rewriting it or shifting offsets."""
+    text = "" if text is None else str(text)
+    protected = {m.end() - 1 for m in _ABBREVIATION.finditer(text)}
+    for address in _ADDRESS.finditer(text):
+        end = address.start() + len(address.group().rstrip(".,!?:;…" + _CLOSERS))
+        protected.update(
+            m.start() for m in SENTENCE_END_REGEX.finditer(text, address.start(), end)
+        )
+
+    start = 0
+    for match in SENTENCE_END_REGEX.finditer(text):
+        pos, end = match.span()
+        if pos in protected:
+            continue
+        if (
+            match.group() == "." and pos > 0 and end < len(text)
+            and text[pos - 1].isdigit() and text[end].isdigit()
+        ):
+            continue
+        while end < len(text) and text[end] in _CLOSERS:
+            end += 1
+        while start < end and text[start].isspace():
+            start += 1
+        if start < end:
+            yield SentenceSpan(text[start:end], start, end)
+        start = end
+
+    tail = text[start:].strip()
+    if tail:
+        start = text.index(tail, start)
+        yield SentenceSpan(tail, start, start + len(tail))
+
 
 @lru_cache(maxsize=50_000)
 def get_sentences(text: str) -> tuple[str, ...]:
-    """
-    Extract sentence-like text segments.
-
-    Examples
-    --------
-    >>> get_sentences("Hola mundo. Adiós!")
-    ("Hola mundo.", "Adiós!")
-    """
-
-    text = "" if text is None else str(text)
-
-    sentences = [
-        sentence.strip()
-        for sentence in SENTENCE_SPAN_REGEX.findall(text)
-        if sentence.strip()
-    ]
-
-    return tuple(sentences)
+    return tuple(span.text for span in iter_sentence_spans(text))
 
 
 @lru_cache(maxsize=50_000)
 def count_sentence_endings(text: str) -> int:
-    """
-    Count raw sentence-ending punctuation marks.
-
-    Examples
-    --------
-    >>> count_sentence_endings("Hola. Adiós!")
-    2
-    """
-
-    text = "" if text is None else str(text)
-
-    return len(SENTENCE_END_REGEX.findall(text))
+    """Count raw punctuation groups, including those inside tokens."""
+    return len(SENTENCE_END_REGEX.findall("" if text is None else str(text)))
 
 
 @lru_cache(maxsize=50_000)
 def count_sentences(text: str) -> int:
-    """
-    Count linguistic sentences with basic heuristics.
-
-    Rules
-    -----
-    - Empty text -> 0
-    - Text without sentence-ending punctuation -> 1
-    - Ignore decimal separators: 3.14
-    - Ignore common abbreviations: Sr., Dr., etc.
-
-    Examples
-    --------
-    >>> count_sentences("Hola mundo.")
-    1
-
-    >>> count_sentences("Hola mundo. Adiós.")
-    2
-
-    >>> count_sentences("Vale 3.14 euros.")
-    1
-
-    >>> count_sentences("El Sr. García vino.")
-    1
-    """
-
-    text = "" if text is None else str(text)
-    text = text.strip()
-
-    if not text:
-        return 0
-
-    count = 0
-
-    for match in SENTENCE_END_REGEX.finditer(text):
-        start, end = match.span()
-        punct = match.group()
-
-        # Ignore decimal separators: 3.14
-        if (
-            punct == "."
-            and start > 0
-            and end < len(text)
-            and text[start - 1].isdigit()
-            and text[end].isdigit()
-        ):
-            continue
-
-        # Ignore abbreviations: Sr., Dr., etc.
-        prefix = text[:start].rstrip()
-
-        last_token_match = re.search(
-            r"[\p{L}.]+$",
-            prefix,
-            re.UNICODE,
-        )
-
-        if last_token_match:
-            last_token = (
-                last_token_match.group()
-                .lower()
-                .strip(".")
-            )
-
-            if last_token in ABBREVIATIONS:
-                continue
-
-        count += 1
-
-    # Minimum one sentence for non-empty text
-    return count if count > 0 else 1
+    return len(get_sentences(text))

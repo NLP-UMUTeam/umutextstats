@@ -95,7 +95,9 @@ def run_inspect(
     annotations = None
 
     if args.annotate:
-        annotator = StanzaAnnotator()
+        if config.nlp.backend is None:
+            raise SystemExit("--annotate requires nlp.backend: stanza")
+        annotator = StanzaAnnotator(**config.stanza_options())
 
         docs = annotator.annotate_texts(
             [text]

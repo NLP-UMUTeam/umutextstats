@@ -7,7 +7,7 @@ from umutextstats.dimensions.results import DimensionComputation
 from umutextstats.inspection.scalar_inspectable_dimension import (
     ScalarInspectableDimension,
 )
-from umutextstats.text.patterns import SENTENCE_SPAN_REGEX
+from umutextstats.text.sentence import count_sentences
 from umutextstats.text.syllables import count_syllables_text
 from umutextstats.text.tokenization import get_lexical_tokens
 
@@ -103,7 +103,7 @@ class ReadabilityDimension(
             text
         )
 
-        sentence_count = self._count_sentences(
+        sentence_count = count_sentences(
             text
         )
 
@@ -145,36 +145,6 @@ class ReadabilityDimension(
                 )
             )
         )
-
-    def _count_sentences(
-        self,
-        text: str,
-    ) -> int:
-        """
-        Count sentence spans.
-
-        Empty text returns 0. Non-empty text without sentence spans
-        returns 1.
-        """
-        text = (
-            ""
-            if text is None
-            else str(text)
-        ).strip()
-
-        if not text:
-            return 0
-
-        count = len(
-            SENTENCE_SPAN_REGEX.findall(
-                text
-            )
-        )
-
-        if count == 0:
-            return 1
-
-        return count
 
     def inspection_debug_text(
         self,

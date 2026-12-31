@@ -40,7 +40,7 @@ def test_validation():
 
 
 def test_missing_models(monkeypatch):
-    def fail():
+    def fail(**kwargs):
         raise ImportError("stanza")
     monkeypatch.setattr(manager, "StanzaAnnotator", fail)
     response = client.post("/analyze", json={"profile": "full", "text": "Hola"})
@@ -53,7 +53,7 @@ def test_lazy_reuse(monkeypatch):
     basic = manager.configuration("basic")
     instances = []
     monkeypatch.setattr(manager, "configuration", lambda profile: basic)
-    monkeypatch.setattr(manager, "StanzaAnnotator", object)
+    monkeypatch.setattr(manager, "StanzaAnnotator", lambda **kwargs: object())
     def annotate(frame, **kwargs):
         instances.append(kwargs["annotator"])
         return frame

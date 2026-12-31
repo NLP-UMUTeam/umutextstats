@@ -22,10 +22,9 @@ from umutextstats.text.patterns import (
     INITIAL_TOKEN_REGEX,
     MENTION_REGEX,
     REPEATED_WORD_REGEX,
-    SENTENCE_SPAN_REGEX,
     WORD_RE,
 )
-from umutextstats.text.sentence import get_sentences
+from umutextstats.text.sentence import get_sentences, iter_sentence_spans
 from umutextstats.text.tokenization import get_lexical_tokens
 from umutextstats.utils.accent_map import load_accent_map
 
@@ -193,55 +192,13 @@ class ErrorCapitalizationStartingWithLowerCaseDimension(
         self,
         text: str,
     ):
-        """
-        Yield valid sentence spans.
-        """
-        text = (
-            ""
-            if text is None
-            else str(text)
-        )
-
-        for match in SENTENCE_SPAN_REGEX.finditer(
-            text
-        ):
-            raw_sentence = match.group(0)
-            sentence = raw_sentence.strip()
-
-            if not sentence:
-                continue
-
-            if not any(
-                char.isalpha()
-                for char in sentence
-            ):
-                continue
-
-            leading_whitespace = (
-                len(raw_sentence)
-                - len(raw_sentence.lstrip())
-            )
-
-            trailing_whitespace = (
-                len(raw_sentence)
-                - len(raw_sentence.rstrip())
-            )
-
-            start = (
-                match.start()
-                + leading_whitespace
-            )
-
-            end = (
-                match.end()
-                - trailing_whitespace
-            )
-
-            yield SimpleMatch(
-                text=sentence,
-                start_pos=start,
-                end_pos=end,
-            )
+        for span in iter_sentence_spans(text):
+            if any(char.isalpha() for char in span.text):
+                yield SimpleMatch(
+                    text=span.text,
+                    start_pos=span.start,
+                    end_pos=span.end,
+                )
 
     def iter_matches(
         self,
@@ -938,55 +895,13 @@ class ErrorStyleSentencesStartingWithNumbers(
         self,
         text: str,
     ):
-        """
-        Yield valid sentence spans.
-        """
-        text = (
-            ""
-            if text is None
-            else str(text)
-        )
-
-        for match in SENTENCE_SPAN_REGEX.finditer(
-            text
-        ):
-            raw_sentence = match.group(0)
-            sentence = raw_sentence.strip()
-
-            if not sentence:
-                continue
-
-            if not any(
-                char.isalnum()
-                for char in sentence
-            ):
-                continue
-
-            leading_whitespace = (
-                len(raw_sentence)
-                - len(raw_sentence.lstrip())
-            )
-
-            trailing_whitespace = (
-                len(raw_sentence)
-                - len(raw_sentence.rstrip())
-            )
-
-            start = (
-                match.start()
-                + leading_whitespace
-            )
-
-            end = (
-                match.end()
-                - trailing_whitespace
-            )
-
-            yield SimpleMatch(
-                text=sentence,
-                start_pos=start,
-                end_pos=end,
-            )
+        for span in iter_sentence_spans(text):
+            if any(char.isalnum() for char in span.text):
+                yield SimpleMatch(
+                    text=span.text,
+                    start_pos=span.start,
+                    end_pos=span.end,
+                )
 
     def iter_matches(
         self,
@@ -1190,31 +1105,10 @@ class ErrorStyleSentencesStartingWithTheSameWord(
         self,
         text: str,
     ) -> list[str]:
-        text = (
-            ""
-            if text is None
-            else str(text)
-        )
-
-        sentences = []
-
-        for match in SENTENCE_SPAN_REGEX.finditer(
-            text
-        ):
-            sentence = match.group(0).strip()
-
-            if not sentence:
-                continue
-
-            if not any(
-                char.isalpha()
-                for char in sentence
-            ):
-                continue
-
-            sentences.append(sentence)
-
-        return sentences
+        return [
+            sentence for sentence in get_sentences(text)
+            if any(char.isalpha() for char in sentence)
+        ]
 
     def _first_word(
         self,

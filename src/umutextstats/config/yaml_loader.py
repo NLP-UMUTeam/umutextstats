@@ -5,6 +5,8 @@ from typing import Any
 
 import yaml
 
+from umutextstats.config.runtime import RuntimeSettings
+
 from umutextstats.config.models import (
     DimensionConfig,
     UMUTextStatsConfig,
@@ -238,6 +240,7 @@ def load_yaml_config(
             "must be a mapping."
         )
 
+    runtime = RuntimeSettings.model_validate(data)
     directory_folder = data.get(
         "directory_folder"
     )
@@ -284,6 +287,9 @@ def load_yaml_config(
         )
 
     return UMUTextStatsConfig(
+        language=runtime.language,
+        nlp=runtime.nlp,
+        server=runtime.server,
         directory_folder=directory_folder,
         dimensions=[
             _load_dimension(

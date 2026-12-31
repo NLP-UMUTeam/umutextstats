@@ -1,20 +1,20 @@
 import logging
+from contextlib import asynccontextmanager
 from importlib.util import find_spec
 
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Request, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import JsonValue, ValidationError
 from umutextstats.server.uploads import FORMATS, MAX_BYTES, read_files
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from umutextstats.output.structured_jsonl import SCHEMA_VERSION
 from umutextstats.server.manager import (
-    ModelUnavailable, PipelineManager, Profile, catalogue, configuration,
+    ModelUnavailable, PipelineManager, Profile, catalogue,
 )
 
-app = FastAPI(title="UMUTextStats", version="0.1.0")
-manager = PipelineManager()
+router = APIRouter()
 MAX_TEXT = 20_000
 MAX_DOCS = 50
 MAX_TOTAL = 100_000
@@ -42,28 +42,32 @@ class Document(BaseModel):
 
 
 class Analyze(Document):
-    profile: Profile = "basic"
+    profile: Profile | None = None
     include_references: bool = False
 
 
 class Batch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     documents: list[Document] = Field(min_length=1, max_length=MAX_DOCS)
-    profile: Profile = "basic"
+    profile: Profile | None = None
     include_references: bool = False
 
 
-@app.get("/health")
+@router.get("/health")
 def health():
     return {"status": "ok"}
 
 
-@app.get("/capabilities")
-def capabilities():
+@router.get("/capabilities")
+def capabilities(http: Request):
+    manager = http.app.state.pipeline
+    config = manager.config("full")
     return {
-        "language": "es", "schema_version": SCHEMA_VERSION,
-        "default_profile": "basic", "profiles": ["basic", "full"],
+        "language": config.language, "schema_version": SCHEMA_VERSION,
+        "default_profile": config.server.default_profile, "profiles": manager.profiles,
         "include_references": {"supported": True, "default": False},
+        "nlp": config.nlp.model_dump(),
+        "startup": manager.startup,
         "stanza_installed": find_spec("stanza") is not None,
         "stanza_loaded": manager.annotator is not None,
         "uploads": {"formats": FORMATS, "txt_modes": ["file", "line"],
@@ -73,12 +77,23 @@ def capabilities():
     }
 
 
-@app.get("/features")
-def features(profile: Profile = "basic"):
-    return {"profile": profile, "dimensions": catalogue(configuration(profile).dimensions)}
+def resolve_profile(manager, profile):
+    selected = profile or manager.config("full").server.default_profile
+    if selected not in manager.profiles:
+        raise HTTPException(422, f"Unavailable profile: {selected}")
+    return selected
 
 
-def extract(documents, profile, include_references):
+@router.get("/features")
+def features(http: Request, profile: Profile | None = None):
+    manager = http.app.state.pipeline
+    profile = resolve_profile(manager, profile)
+    return {"profile": profile, "dimensions": catalogue(manager.config(profile).dimensions)}
+
+
+def extract(http, documents, profile, include_references):
+    manager = http.app.state.pipeline
+    profile = resolve_profile(manager, profile)
     if sum(len(d.text) for d in documents) > MAX_TOTAL:
         raise HTTPException(413, "Too many characters in batch")
     try:
@@ -88,20 +103,21 @@ def extract(documents, profile, include_references):
         raise HTTPException(503, str(exc)) from exc
 
 
-@app.post("/analyze")
-def analyze(request: Analyze):
-    return extract([request], request.profile, request.include_references)
+@router.post("/analyze")
+def analyze(http: Request, request: Analyze):
+    return extract(http, [request], request.profile, request.include_references)
 
 
-@app.post("/analyze/batch")
-def batch(request: Batch):
-    return extract(request.documents, request.profile, request.include_references)
+@router.post("/analyze/batch")
+def batch(http: Request, request: Batch):
+    return extract(http, request.documents, request.profile, request.include_references)
 
 
-@app.post("/analyze/files")
+@router.post("/analyze/files")
 def upload(
+    http: Request,
     files: list[UploadFile] = File(...),
-    profile: Profile = Form("basic"),
+    profile: Profile | None = Form(None),
     include_references: bool = Form(False),
     txt_mode: Literal["file", "line"] = Form("file"),
     text_key: str = Form("text"),
@@ -120,7 +136,26 @@ def upload(
             error = exc.errors()[0]
             detail = f"{where}: {error['loc'][0]}: {error['msg']}"
             raise HTTPException(422, detail) from exc
-    result = extract(documents, profile, include_references)
+    result = extract(http, documents, profile, include_references)
     for record, source in zip(result["documents"], sources, strict=True):
         record["source"] = source
     return result
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    pipeline = application.state.pipeline
+    sample = Document(text="La Universidad de Murcia presentó ayer sus resultados.")
+    pipeline.initialize(sample)
+    yield
+
+
+def create_app(config_path=None):
+    application = FastAPI(title="UMUTextStats", version="0.1.0", lifespan=lifespan)
+    application.state.pipeline = PipelineManager(config_path)
+    application.include_router(router)
+    return application
+
+
+app = create_app()
+manager = app.state.pipeline
